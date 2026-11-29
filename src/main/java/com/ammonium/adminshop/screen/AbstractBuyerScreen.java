@@ -6,6 +6,7 @@ import com.ammonium.adminshop.client.gui.ProgressBar;
 import com.ammonium.adminshop.money.ClientCache;
 import com.ammonium.adminshop.money.MoneyHelper;
 import com.ammonium.adminshop.network.PacketSetItemBuyerRecipe;
+import com.ammonium.adminshop.network.PacketDisownMachine;
 import com.ammonium.adminshop.network.PacketUpdateRequest;
 import com.ammonium.adminshop.recipes.BuyItemRecipe;
 import com.ammonium.adminshop.recipes.RecipeManager;
@@ -13,6 +14,7 @@ import com.ammonium.adminshop.setup.Messages;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
@@ -24,6 +26,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -34,6 +37,10 @@ public class AbstractBuyerScreen<T extends AbstractBuyerMenu> extends AbstractCo
     private UUID teamId = null;
     private BuyItemRecipe recipe;
     private ProgressBar progressBar;
+    private @Nullable Button disownButton;
+    private static final int DISOWN_BUTTON_Y = 58;
+    private static final int DISOWN_BUTTON_WIDTH = 40;
+    private static final int DISOWN_BUTTON_HEIGHT = 12;
 
     public AbstractBuyerScreen(String texturePath, T pMenu, Inventory pPlayerInventory, Component pTitle, BlockPos blockPos) {
         super(pMenu, pPlayerInventory, pTitle);
@@ -48,6 +55,14 @@ public class AbstractBuyerScreen<T extends AbstractBuyerMenu> extends AbstractCo
         int relY = (this.height - this.imageHeight) / 2;
         this.progressBar = new ProgressBar(relX + 77, relY + 15);
         addRenderableWidget(this.progressBar);
+
+        if (this.menu.getBlockEntity().canBeDisowned()) {
+            this.disownButton = addRenderableWidget(new Button(relX + this.imageWidth - 7 - DISOWN_BUTTON_WIDTH, relY + DISOWN_BUTTON_Y,
+                    DISOWN_BUTTON_WIDTH, DISOWN_BUTTON_HEIGHT, Component.translatable("gui.adminshop.disown"), button -> {
+                Messages.sendToServer(new PacketDisownMachine(this.blockPos));
+                this.onClose();
+            }));
+        }
 
         // Request update from server
         Messages.sendToServer(new PacketUpdateRequest(this.blockPos));
@@ -74,6 +89,20 @@ public class AbstractBuyerScreen<T extends AbstractBuyerMenu> extends AbstractCo
                     AdminShop.LOGGER.debug("Item not in buy recipes: {}", itemStack.getDisplayName().getString());
                     return super.mouseClicked(mouseX, mouseY, button);
                 }
+                LocalPlayer clickingPlayer = Minecraft.getInstance().player;
+                assert clickingPlayer != null;
+                if (this.buyerEntity.isLockedRecipe()) {
+                    if (!clickingPlayer.isCreative()) {
+                        // Recipe is locked server-side; don't touch the client's view of the target item.
+                        clickingPlayer.sendSystemMessage(Component.translatable("message.adminshop.recipe_locked"));
+                        return false;
+                    }
+                    // Creative players can still configure a locked machine's recipe.
+                    this.buyerEntity.forceSetRecipe(recipe.getId());
+                    this.recipe = recipe;
+                    Messages.sendToServer(new PacketSetItemBuyerRecipe(this.blockPos, recipe.getId()));
+                    return false;
+                }
                 // Set buyer target
                 // Check if account has permit to buy item
                 if (ClientCache.hasPermit(recipe.getPermit())) {
@@ -93,7 +122,7 @@ public class AbstractBuyerScreen<T extends AbstractBuyerMenu> extends AbstractCo
     }
 
     @Override
-    protected void renderBg(PoseStack poseStack, float ppartialticks, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack poseStack, float pPartialTicks, int pMouseX, int pMouseY) {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, TEXTURE);
@@ -127,13 +156,30 @@ public class AbstractBuyerScreen<T extends AbstractBuyerMenu> extends AbstractCo
         super.renderLabels(poseStack, mouseX, mouseY);
         Component name = Component.translatable("gui.adminshop.no_account");
         boolean accAvailable = false;
-        MoneyHelper.MoneyAccount account = ClientCache.getAccount();
-        if (account != null) {
-            name = account.name();
-            accAvailable = true;
+        if (this.teamId != null) {
+            MoneyHelper.MoneyAccount account = ClientCache.getAccount();
+            if (account != null) {
+                name = account.name();
+                accAvailable = true;
+            }
         }
         int color = accAvailable ? 0xffffff : 0xff0000;
         drawString(poseStack, font, name.getString(), 7,62,color);
+        if (this.disownButton != null) {
+            this.disownButton.active = this.teamId != null;
+        }
+
+        AbstractBuyerEntity buyer = this.menu.getBlockEntity();
+        if (buyer.isLockedRecipe()) {
+            // Only creative buyers are locked, and only creative players may configure them.
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null && player.isCreative()) {
+                ScreenIndicators.drawConfigureMode(poseStack, font, this.imageWidth);
+            }
+            if (this.recipe != null) {
+                ScreenIndicators.drawLocked(poseStack, font, 124, 18, this.imageWidth - 124 - 7);
+            }
+        }
     }
 
     @Override

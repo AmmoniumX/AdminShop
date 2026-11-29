@@ -8,6 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -55,16 +58,24 @@ public abstract class AbstractBuyerBlock extends BaseEntityBlock {
 
     public AbstractBuyerBlock( @NotNull BlockEntityFactory<?> blockEntityFactory,
                                @NotNull MenuFactory<?> menuFactory) {
+        this(blockEntityFactory, menuFactory, defaultProperties());
+    }
 
-        super(Properties.of(ModBlocks.machineBlock)
+    protected AbstractBuyerBlock( @NotNull BlockEntityFactory<?> blockEntityFactory,
+                               @NotNull MenuFactory<?> menuFactory,
+                               BlockBehaviour.Properties properties) {
+        super(properties);
+        this.BLOCK_ENTITY_FACTORY = blockEntityFactory;
+        this.MENU_FACTORY = menuFactory;
+    }
+
+    protected static BlockBehaviour.Properties defaultProperties() {
+        return BlockBehaviour.Properties.of(ModBlocks.machineBlock)
                 .sound(SoundType.METAL)
                 .strength(1.0f)
                 .lightLevel(state -> 0)
                 .dynamicShape()
-                .noOcclusion()
-        );
-        this.BLOCK_ENTITY_FACTORY = blockEntityFactory;
-        this.MENU_FACTORY = menuFactory;
+                .noOcclusion();
     }
 
 
@@ -89,15 +100,28 @@ public abstract class AbstractBuyerBlock extends BaseEntityBlock {
             AdminShop.LOGGER.debug("Saving account");
             if(level.getBlockEntity(pos) instanceof AbstractBuyerEntity buyerEntity
                 && player instanceof ServerPlayer serverPlayer) {
-                if (MoneyHelper.get(serverLevel).isMemberOfTeam(buyerEntity.getTeamId(), serverPlayer)) {
-                    AdminShop.LOGGER.debug("Found account: {}", buyerEntity.getTeamId());
+                @Nullable UUID teamId = buyerEntity.getTeamId();
+                if (teamId == null) {
+                    AdminShop.LOGGER.debug("Claiming unclaimed machine for {}", serverPlayer.getName().getString());
+                    @Nullable UUID newTeamId = MoneyHelper.get(serverLevel).getTeamUUIDForPlayer(serverPlayer);
+                    if (newTeamId == null) {
+                        AdminShop.LOGGER.debug("Could not find FTB team for {}", serverPlayer.getName().getString());
+                    } else {
+                        buyerEntity.setTeamId(newTeamId);
+                        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.0f);
+                        player.sendSystemMessage(Component.translatable("message.adminshop.claimed_machine"));
+                        NetworkHooks.openScreen(serverPlayer, buyerEntity, pos);
+                    }
+
+                } else if (MoneyHelper.get(serverLevel).isMemberOfTeam(teamId, serverPlayer)) {
+                    AdminShop.LOGGER.debug("Found account: {}", teamId);
                     // Open menu
                     NetworkHooks.openScreen((ServerPlayer) player, buyerEntity, pos);
                 } else {
                     AdminShop.LOGGER.debug("Account not found");
                     // Wrong user
                     player.sendSystemMessage(Component.translatable("message.adminshop.no_access"));
-                    AdminShop.LOGGER.debug("You doesn't have access to this machine's account!");
+                    AdminShop.LOGGER.debug("You don't have access to this machine's account!");
                 }
 
             } else {
@@ -141,11 +165,18 @@ public abstract class AbstractBuyerBlock extends BaseEntityBlock {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             // Set initial values
             if (placer instanceof ServerPlayer serverPlayer && blockEntity instanceof AbstractBuyerEntity buyerEntity) {
-                UUID teamId = MoneyHelper.get(serverLevel).getPlayerAccount(serverPlayer).teamId();
-                AdminShop.LOGGER.debug("Setting initial teamId: {}", teamId);
-                buyerEntity.setTeamId(teamId);
+                assignInitialTeamId(serverLevel, serverPlayer, buyerEntity);
             }
         }
+    }
+
+    /**
+     * Hook so subclasses (e.g. the Creative Buyer) can leave the machine unclaimed when placed.
+     */
+    protected void assignInitialTeamId(ServerLevel serverLevel, ServerPlayer serverPlayer, AbstractBuyerEntity buyerEntity) {
+        UUID teamId = MoneyHelper.get(serverLevel).getPlayerAccount(serverPlayer).teamId();
+        AdminShop.LOGGER.debug("Setting initial teamId: {}", teamId);
+        buyerEntity.setTeamId(teamId);
     }
 
     @Override

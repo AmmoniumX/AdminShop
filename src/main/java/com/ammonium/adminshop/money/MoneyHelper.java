@@ -46,7 +46,7 @@ public class MoneyHelper extends SavedData {
         ServerLevel level = serv.getLevel(Level.OVERWORLD);
         assert level != null;
         DimensionDataStorage storage = level.getDataStorage();
-        return storage.computeIfAbsent(MoneyHelper::new, MoneyHelper::new, "adminshop:accounts");
+        return storage.computeIfAbsent(MoneyHelper::new, MoneyHelper::new, "adminshop_accounts");
     }
 
     @Override
@@ -304,5 +304,15 @@ public class MoneyHelper extends SavedData {
         }
         Team team = oTeam.get();
         return team.getMembers().contains(player.getUUID());
+    }
+
+    public @Nullable UUID getTeamUUIDForPlayer(ServerPlayer player) {
+        TeamManager manager = FTBTeamsAPI.getManager();
+        Team team = manager.getPlayerTeam(player);
+        if (team == null) {
+            AdminShop.LOGGER.debug("Team not found for player: {}", player.getName().getString());
+            return null;
+        }
+        return team.getId();
     }
 }
