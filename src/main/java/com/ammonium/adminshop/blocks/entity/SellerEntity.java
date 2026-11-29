@@ -124,6 +124,7 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
         return teamId;
     }
 
+    @Override
     public @Nullable Identifier getLockedRecipeId() {
         return lockedRecipeId;
     }
