@@ -45,8 +45,8 @@ public class PacketSetSellerRecipe {
             AdminShop.LOGGER.debug("Locking seller recipe for " + this.pos + " to " + this.recipeId);
             ServerLevel level = player.serverLevel();
             BlockEntity blockEntity = level.getBlockEntity(this.pos);
-            if (!(blockEntity instanceof SellerEntity sellerEntity)) {
-                AdminShop.LOGGER.error("BlockEntity at pos is not a SellerEntity");
+            if (!(blockEntity instanceof SellerEntity sellerEntity) || !sellerEntity.supportsRecipeLock()) {
+                AdminShop.LOGGER.error("BlockEntity at pos is not a seller that supports recipe locking");
                 return;
             }
             sellerEntity.setLockedRecipeId(this.recipeId);

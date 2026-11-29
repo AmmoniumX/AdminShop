@@ -102,8 +102,10 @@ public class RecipeManager {
     public static Optional<SellItemRecipe> checkForSellItemRecipe(ServerLevel level, ItemSellerMachine machine) {
         MoneyHelper.MoneyAccount account = getAccount(level, machine);
         if (account == null) { return Optional.empty(); }
+        ResourceLocation lockedRecipeId = machine.getLockedRecipeId();
         return level.getRecipeManager().getAllRecipesFor(ModRecipeTypes.SHOP_SELL_ITEM.get())
                 .stream()
+                .filter(recipe -> lockedRecipeId == null || recipe.getId().equals(lockedRecipeId))
                 .filter(recipe -> recipe.matches(account, machine))
                 .findFirst();
     }

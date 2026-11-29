@@ -50,7 +50,12 @@ public class PacketSetFluidBuyerRecipe {
                     return;
                 }
 
-                if (player.isCreative()) {
+                if (buyerEntity.isLockedRecipe()) {
+                    // Locked machines are the creative variants, configurable only by creative players.
+                    if (!player.isCreative()) {
+                        AdminShop.LOGGER.error("Only creative-mode players can configure a locked buyer");
+                        return;
+                    }
                     buyerEntity.forceSetRecipe(this.recipeId);
                     return;
                 }

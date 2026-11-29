@@ -19,6 +19,16 @@ public class CreativeSellerEntity extends SellerEntity {
         return true;
     }
 
+    @Override
+    public boolean canBeDisowned() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsRecipeLock() {
+        return true;
+    }
+
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int pContainerId, Inventory pInventory, Player pPlayer) {

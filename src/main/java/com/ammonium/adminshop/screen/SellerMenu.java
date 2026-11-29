@@ -42,7 +42,7 @@ public class SellerMenu extends AbstractContainerMenu {
         addPlayerHotbar(inv);
 
         this.blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(handler -> {
-            this.addSlot(new ShopItemInputSlot(level, handler, 0, 55, 30));
+            this.addSlot(new ShopItemInputSlot(handler, 0, 55, 30));
         });
 
     }
@@ -108,6 +108,14 @@ public class SellerMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;  // EMPTY_ITEM
             }
         }
+        else if (index < TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
+            // This is the seller slot so move the stack into the player's inventory. This works for any item,
+            // which lets players unclog a locked seller holding an item that doesn't match its recipe.
+            if (!moveItemStackTo(sourceStack, VANILLA_FIRST_SLOT_INDEX, VANILLA_FIRST_SLOT_INDEX
+                    + VANILLA_SLOT_COUNT, true)) {
+                return ItemStack.EMPTY;  // EMPTY_ITEM
+            }
+        }
         else {
             System.out.println("Invalid slotIndex:" + index);
             return ItemStack.EMPTY;
@@ -116,7 +124,9 @@ public class SellerMenu extends AbstractContainerMenu {
         if (sourceStack.getCount() == 0) {
             sourceSlot.set(ItemStack.EMPTY);
         } else {
-            sourceSlot.setChanged();
+            // Write the stack back through the slot: item handler slots don't report in-place changes,
+            // so the seller wouldn't save or sync a partial move otherwise.
+            sourceSlot.set(sourceStack);
         }
         sourceSlot.onTake(playerIn, sourceStack);
         return copyOfSourceStack;

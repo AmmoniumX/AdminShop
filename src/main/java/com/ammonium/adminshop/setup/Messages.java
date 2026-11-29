@@ -70,6 +70,11 @@ public class Messages {
                 .encoder(PacketSetDetectorThreshold::toBytes)
                 .consumerMainThread(PacketSetDetectorThreshold::handle)
                 .add();
+        net.messageBuilder(PacketDisownMachine.class, id(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(PacketDisownMachine::new)
+                .encoder(PacketDisownMachine::toBytes)
+                .consumerMainThread(PacketDisownMachine::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {
