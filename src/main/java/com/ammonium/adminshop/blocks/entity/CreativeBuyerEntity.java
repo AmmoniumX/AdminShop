@@ -17,4 +17,9 @@ public class CreativeBuyerEntity extends AbstractBuyerEntity {
     public boolean bypassesPermits() {
         return true;
     }
+
+    @Override
+    public boolean canBeDisowned() {
+        return true;
+    }
 }

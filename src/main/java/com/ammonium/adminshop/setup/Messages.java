@@ -47,6 +47,10 @@ public class Messages {
                 PacketSetDetectorThreshold.TYPE,
                 PacketSetDetectorThreshold.STREAM_CODEC,
                 PacketSetDetectorThreshold::handle);
+        registrar.playToServer(
+                PacketDisownMachine.TYPE,
+                PacketDisownMachine.STREAM_CODEC,
+                PacketDisownMachine::handle);
     }
 
     public static <MSG extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void sendToServer(MSG message) {

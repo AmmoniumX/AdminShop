@@ -93,7 +93,7 @@ public abstract class AbstractBuyerEntity extends BaseContainerBlockEntity imple
     }
 
     @Override
-    public void setTeamId(UUID teamId) {
+    public void setTeamId(@Nullable UUID teamId) {
         this.teamId = teamId;
         this.setChanged();
         this.sendUpdates();
@@ -302,7 +302,7 @@ public abstract class AbstractBuyerEntity extends BaseContainerBlockEntity imple
     public void loadAdditional(@NotNull ValueInput tag) {
         super.loadAdditional(tag);
         ContainerHelper.loadAllItems(tag, this.stacks);
-        tag.read("team", UUIDUtil.CODEC).ifPresent(team -> this.teamId = team);
+        this.teamId = tag.read("team", UUIDUtil.CODEC).orElse(null);
         this.recipeId = tag.getString("recipe").map(Identifier::parse).orElse(null);
         this.lockedRecipe = tag.getBooleanOr("lockedRecipe", false);
         this.tickProgress = tag.getIntOr("tickProgress", this.tickProgress);

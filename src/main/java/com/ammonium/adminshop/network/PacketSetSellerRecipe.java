@@ -42,8 +42,8 @@ public class PacketSetSellerRecipe implements CustomPacketPayload {
             AdminShop.LOGGER.debug("Locking seller recipe for " + packet.pos + " to " + packet.recipeId);
             ServerLevel level = player.level();
             BlockEntity blockEntity = level.getBlockEntity(packet.pos);
-            if (!(blockEntity instanceof SellerEntity sellerEntity)) {
-                AdminShop.LOGGER.error("BlockEntity at pos is not a SellerEntity");
+            if (!(blockEntity instanceof SellerEntity sellerEntity) || !sellerEntity.supportsRecipeLock()) {
+                AdminShop.LOGGER.error("BlockEntity at pos is not a seller that supports recipe locking");
                 return;
             }
             sellerEntity.setLockedRecipeId(packet.recipeId);

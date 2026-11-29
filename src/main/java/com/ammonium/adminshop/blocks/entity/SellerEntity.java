@@ -113,7 +113,7 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
     }
 
     @Override
-    public void setTeamId(UUID teamId) {
+    public void setTeamId(@Nullable UUID teamId) {
         this.teamId = teamId;
         this.setChanged();
         this.sendUpdates();
@@ -128,7 +128,16 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
         return lockedRecipeId;
     }
 
+    /**
+     * Whether this seller can be restricted to a single sell recipe. Only creative
+     * variants support this, so regular sellers always accept any sellable item.
+     */
+    public boolean supportsRecipeLock() {
+        return false;
+    }
+
     public void setLockedRecipeId(@Nullable Identifier lockedRecipeId) {
+        if (!this.supportsRecipeLock()) { return; }
         this.lockedRecipeId = lockedRecipeId;
         this.setChanged();
         this.sendUpdates();
@@ -290,8 +299,10 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
 
         tag.child("Inventory").ifPresent(this.inventory::deserialize);
 
-        tag.read("team", UUIDUtil.CODEC).ifPresent(team -> this.teamId = team);
-        this.lockedRecipeId = tag.getString("lockedRecipe").map(Identifier::parse).orElse(null);
+        this.teamId = tag.read("team", UUIDUtil.CODEC).orElse(null);
+        this.lockedRecipeId = this.supportsRecipeLock()
+                ? tag.getString("lockedRecipe").map(Identifier::parse).orElse(null)
+                : null;
         this.tickProgress = tag.getIntOr("tickProgress", this.tickProgress);
     }
 
