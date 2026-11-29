@@ -88,7 +88,7 @@ public abstract class AbstractBuyerEntity extends BaseContainerBlockEntity imple
     }
 
     @Override
-    public void setTeamId(UUID teamId) {
+    public void setTeamId(@Nullable UUID teamId) {
         this.teamId = teamId;
         this.setChanged();
         this.sendUpdates();
@@ -297,9 +297,7 @@ public abstract class AbstractBuyerEntity extends BaseContainerBlockEntity imple
     public void loadAdditional(@NotNull CompoundTag tag, HolderLookup.Provider provider) {
         super.loadAdditional(tag, provider);
         ContainerHelper.loadAllItems(tag, this.stacks, provider);
-        if (tag.contains("team")) {
-            this.teamId = tag.getUUID("team");
-        }
+        this.teamId = tag.hasUUID("team") ? tag.getUUID("team") : null;
         if (tag.contains("recipe")) {
             this.recipeId = ResourceLocation.parse(tag.getString("recipe"));
         } else {

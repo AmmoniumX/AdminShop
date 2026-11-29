@@ -105,7 +105,7 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
     }
 
     @Override
-    public void setTeamId(UUID teamId) {
+    public void setTeamId(@Nullable UUID teamId) {
         this.teamId = teamId;
         this.setChanged();
         this.sendUpdates();
@@ -116,11 +116,21 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
         return teamId;
     }
 
+    @Override
     public @Nullable ResourceLocation getLockedRecipeId() {
         return lockedRecipeId;
     }
 
+    /**
+     * Whether this seller can be restricted to a single sell recipe. Only creative
+     * variants support this, so regular sellers always accept any sellable item.
+     */
+    public boolean supportsRecipeLock() {
+        return false;
+    }
+
     public void setLockedRecipeId(@Nullable ResourceLocation lockedRecipeId) {
+        if (!this.supportsRecipeLock()) { return; }
         this.lockedRecipeId = lockedRecipeId;
         this.setChanged();
         this.sendUpdates();
@@ -283,10 +293,8 @@ public class SellerEntity extends BlockEntity implements ItemSellerMachine {
             this.inventory.deserializeNBT(provider, tag.getCompound("Inventory"));
         }
 
-        if (tag.contains("team")) {
-            this.teamId = tag.getUUID("team");
-        }
-        if (tag.contains("lockedRecipe")) {
+        this.teamId = tag.hasUUID("team") ? tag.getUUID("team") : null;
+        if (this.supportsRecipeLock() && tag.contains("lockedRecipe")) {
             this.lockedRecipeId = ResourceLocation.parse(tag.getString("lockedRecipe"));
         } else {
             this.lockedRecipeId = null;
